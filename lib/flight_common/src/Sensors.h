@@ -1,41 +1,45 @@
 // Sensors.h — owns every sensor on the flight computer.
 //
-// TODO(hardware): confirm which sensors are on each stage's board. If a stage
-//                 lacks one (e.g. GPS), read() must leave that part invalid.
-// TODO: choose libraries for the ADXL375 and the GPS, add them to platformio.ini.
+// Working (March code): MS5611 barometer, ICM-20948 accelerometer/gyro.
+// TODO: ADXL375 high-g accelerometer (the ICM-20948 saturates during boost).
+// GPS code lives in Gps.h; Sensors only starts it and copies its fix.
+// Board::begin() must have started I2C before begin() is called.
 #pragma once
 
+#include "Gps.h"
 #include "SensorTypes.h"
 
 namespace flight {
 
 class Sensors {
  public:
-  // Starts the buses and every sensor.
+  // Starts every sensor. Prints failures to Serial.
   // Returns false if a flight-critical sensor failed.
-  // TODO: decide which sensors are flight-critical (barometer? IMU?) and what
-  //       the stage does when one fails (refuse to arm? go to Fault?).
+  // March behaviour: a failed sensor is reported but the program carries on.
+  // TODO: decide what the stage should do instead (refuse to arm? Fault state?).
   bool begin();
 
-  // Averages/medians barometer readings on the pad to set ground level.
-  // TODO: also record the IMU's "1 g down" vector here to find the up axis.
+  // March: median of config::kGroundSamples barometer readings = ground level.
+  // TODO: also record the IMU's "1 g down" vector to find the up axis.
   void calibrateGround();
 
-  // Reads every sensor once into `out`. Sets the *Valid flags.
-  // TODO: must not block for long — check each library's read time.
+  // Reads every sensor once into `out` and sets the *Valid flags.
   void read(SensorReading &out);
 
-  // Prints each sensor's status to Serial. For bench checks before flight.
+  // Prints one line per sensor with a sample value. For bench checks.
   void printStatus();
 
   float groundAltitudeM() const { return groundAltitudeM_; }
 
- private:
-  bool beginBarometer();   // TODO: MS5611
-  bool beginImu();         // TODO: ICM-20948
-  bool beginHighG();       // TODO: ADXL375
-  bool beginGps();         // TODO
+  Gps gps;
 
+ private:
+  bool beginBarometer();
+  bool beginImu();
+  bool beginHighG();  // TODO
+
+  bool baroOk_ = false;
+  bool imuOk_ = false;
   float groundAltitudeM_ = 0.0f;
 };
 

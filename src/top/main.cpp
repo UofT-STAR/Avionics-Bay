@@ -1,22 +1,21 @@
-// Top stage (sustainer) flight computer.
+// Top stage (sustainer) flight computer — Arduino Nano ESP32.
 //
 // Job: ride the booster, separate, light the sustainer motor, reach apogee,
 // recover the upper stage. Everything both stages share is in lib/flight_common
 // (see FlightCore.h). This file only holds the sustainer's own state machine.
 //
-// State diagram (TODO: confirm with the team and the sim):
+// WORKS NOW (March flight logic, no sustainer ignition):
+//   Startup → PreLaunch ──launch──▶ Boost1 ──apogee──▶ Descent ──landing──▶ Landed
+//   At apogee the March recovery sequence fires the drogue, then the main.
 //
-//   Startup → PreLaunch ──launch──▶ Boost1 ──booster burnout──▶ Staging
-//                                                                 │ separated + delay
-//                                                                 │ + ignition checks OK
-//                                                                 ▼
-//   Landed ◀── MainDeployed ◀── Descent ◀──apogee── Coast ◀──burnout── Boost2
+// TARGET (TODO: confirm with the team and the sim):
+//   PreLaunch → Boost1 ──booster burnout──▶ Staging ──separated + checks OK──▶ Boost2
+//             ──burnout──▶ Coast ──apogee──▶ Descent → MainDeployed → Landed
 //
 // Open questions (TODO):
 //   - How do we know separation happened? Breakwire, StageLink message, accel signature?
-//   - Sustainer ignition safety checks: tilt, speed, altitude, time since launch.
-//     If any fails, skip ignition and go straight to Coast. (Check competition rules.)
-//   - Dual deployment: drogue at apogee, main at config::kMainDeployAltitudeM?
+//   - Sustainer ignition checks: tilt, speed, altitude, time since launch. If any
+//     fails, skip ignition and go straight to Coast. (Check competition rules.)
 
 #include <Arduino.h>
 
@@ -30,32 +29,27 @@ namespace {
 FlightCore core(StageId::Top);
 
 // Returns true if it is safe to light the sustainer now.
-// TODO: check core.estimate().tiltDeg ≤ config::top::kMaxIgnitionTiltDeg,
-//       verticalSpeedMps ≥ config::top::kMinIgnitionSpeedMps, still climbing,
+// TODO: check core.estimate().tiltDeg <= config::top::kMaxIgnitionTiltDeg,
+//       verticalSpeedMps >= config::top::kMinIgnitionSpeedMps, still climbing,
 //       pyros armed, ignition channel has continuity. Log which check failed.
 __attribute__((unused)) bool sustainerIgnitionAllowed() {
   return false;
 }
 
-// One handler per state. Each checks its exit condition and calls
-// core.setState(...) to move on. Handlers must not block (no delay()).
-
-void handlePreLaunch() {
-  // TODO: arm pyros here or on a physical switch? (see Pyro.h)
-  // TODO: if core.launch.update(core.estimate()) → core.setState(FlightState::Boost1)
-}
+// One handler per state. Handlers must not block (no delay()).
 
 void handleBoost1() {
-  // TODO: detect booster burnout: own core.burnout detector and/or
-  //       StageMessage::BurnoutDetected from the bottom stage → Staging.
+  // Working: March apogee detection and recovery.
+  core.checkApogeeRecovery();
+  // TODO: when burnout/separation detection exists, go to Staging instead.
 }
 
 void handleStaging() {
   // TODO: confirm separation (breakwire / StageMessage::SeparationFired / link lost).
   // TODO: wait config::top::kSeparationToIgnitionDelayMs after separation.
-  // TODO: if sustainerIgnitionAllowed() → core.pyro.fire(PyroChannel::SustainerIgnition),
+  // TODO: if sustainerIgnitionAllowed(): fire PyroChannel::SustainerIgnition,
   //       core.burnout.reset(), → Boost2. Otherwise core.event("IGNITION INHIBITED"), → Coast.
-  // TODO: timeout: if separation never confirmed, → Coast without igniting.
+  // TODO: timeout: if separation is never confirmed, → Coast without igniting.
 }
 
 void handleBoost2() {
@@ -63,20 +57,11 @@ void handleBoost2() {
 }
 
 void handleCoast() {
-  // TODO: if core.apogee.update(core.estimate()) → fire Drogue, → Descent
-  // TODO: backup timer from launch in case apogee detection fails.
-}
-
-void handleDescent() {
-  // TODO: if core.mainDeploy.update(core.estimate()) → fire Main, → MainDeployed
+  core.checkApogeeRecovery();
 }
 
 void handleMainDeployed() {
-  // TODO: if core.landing.update(core.estimate(), millis()) → Landed
-}
-
-void handleLanded() {
-  // TODO: core.pyro.disarm(); core.logger.close(); keep sending GPS for recovery.
+  // TODO: dual deploy. Unused while the March sequence fires both chutes at apogee.
 }
 
 void handleFault() {
@@ -96,14 +81,14 @@ void loop() {
 
   switch (core.state()) {
     case FlightState::Startup:      break;  // handled in core.begin()
-    case FlightState::PreLaunch:    handlePreLaunch(); break;
+    case FlightState::PreLaunch:    core.checkLaunch(); break;
     case FlightState::Boost1:       handleBoost1(); break;
     case FlightState::Staging:      handleStaging(); break;
     case FlightState::Boost2:       handleBoost2(); break;
     case FlightState::Coast:        handleCoast(); break;
-    case FlightState::Descent:      handleDescent(); break;
+    case FlightState::Descent:      core.checkLanding(); break;
     case FlightState::MainDeployed: handleMainDeployed(); break;
-    case FlightState::Landed:       handleLanded(); break;
+    case FlightState::Landed:       core.whileLanded(); break;
     case FlightState::Fault:        handleFault(); break;
   }
 }

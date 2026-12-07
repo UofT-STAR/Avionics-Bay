@@ -3,6 +3,8 @@
 // TODO: agree on beep codes (e.g. 1 beep = ready, 2 = sensor fault, continuous = armed)
 //       and list them in docs/ for the launch checklist.
 // TODO: beep pattern after landing to help find the rocket.
+// TODO(GPS): distinct pattern on the pad until Gps::hasRecentFix(), so the
+//            crew knows to wait for a fix before launch.
 #pragma once
 
 #include "FlightState.h"

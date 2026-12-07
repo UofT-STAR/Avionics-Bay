@@ -1,10 +1,12 @@
 // EventDetectors.h — decides when flight events happen.
 // No Arduino code here, so every detector can be unit-tested on a computer with
-// made-up estimates (test/ folder — TODO: set up a PlatformIO `native` test env).
+// made-up estimates (TODO: set up a PlatformIO `native` test env in test/).
 //
-// Each detector: feed it the latest estimate with update(); it returns true once
-// the event is confirmed (several samples in a row). Call reset() to rearm.
-// Thresholds come from FlightConfig.h.
+// Feed each detector the latest estimate with update(); it returns true once the
+// event is confirmed. Call reset() to rearm. Thresholds are in FlightConfig.h.
+//
+// Working (March logic): LaunchDetector, ApogeeDetector, LandingDetector.
+// TODO: BurnoutDetector, MainDeployDetector (new for two stages / dual deploy).
 #pragma once
 
 #include <stdint.h>
@@ -13,56 +15,58 @@
 
 namespace flight {
 
-// Counts consecutive samples where a condition holds. Shared by all detectors.
-class ConsecutiveCounter {
- public:
-  explicit ConsecutiveCounter(uint8_t required) : required_(required) {}
-  // Returns true once `condition` has been true `required` times in a row.
-  // TODO: implement (increment on true, reset to 0 on false).
-  bool update(bool condition);
-  void reset();
-
- private:
-  uint8_t required_;
-  uint8_t count_ = 0;
-};
-
 class LaunchDetector {
  public:
-  // TODO: launch = vertical accel above config::kLaunchAccelG for N samples.
-  //       Consider also requiring altitude gain, to ignore a bump on the pad.
+  // March: see FlightConfig.h "Launch detection". Samples must be in a row.
   bool update(const FlightEstimate &est);
-  void reset();
-};
+  void reset() { count_ = 0; }
 
-class BurnoutDetector {
- public:
-  // TODO: burnout = vertical accel drops below config::kBurnoutAccelG for N samples.
-  //       Used by both stages for Boost1 → Staging, and by top for Boost2 → Coast.
-  bool update(const FlightEstimate &est);
-  void reset();
+ private:
+  uint8_t count_ = 0;
 };
 
 class ApogeeDetector {
  public:
-  // TODO: apogee = vertical speed ≤ config::kApogeeVelocityMps for N samples.
-  //       Add a backup: altitude below max by some margin.
+  // March: see FlightConfig.h "Apogee detection". Tracks its own max altitude.
+  // TODO: once the filter gives vertical speed, use speed <= 0 as the main signal.
   bool update(const FlightEstimate &est);
-  void reset();
-};
+  void reset() { count_ = 0; maxAltitudeM_ = 0.0f; }
 
-class MainDeployDetector {
- public:
-  // TODO: true when descending and altitude ≤ config::kMainDeployAltitudeM.
-  bool update(const FlightEstimate &est);
-  void reset();
+ private:
+  uint8_t count_ = 0;
+  float maxAltitudeM_ = 0.0f;
 };
 
 class LandingDetector {
  public:
-  // TODO: landed = |vertical speed| < config::kLandedSpeedMps for config::kLandedConfirmMs.
-  bool update(const FlightEstimate &est, uint32_t nowMs);
-  void reset();
+  // March: see FlightConfig.h "Landing detection".
+  // TODO: March counted low samples without requiring them in a row; consider
+  //       also requiring near-zero vertical speed.
+  bool update(const FlightEstimate &est);
+  void reset() { count_ = 0; }
+
+ private:
+  uint8_t count_ = 0;
+};
+
+class BurnoutDetector {
+ public:
+  // TODO: burnout = vertical accel below config::kBurnoutAccelG for
+  //       config::kBurnoutConfirmSamples in a row. Both stages use it for
+  //       Boost1 → Staging; top uses it again for Boost2 → Coast.
+  bool update(const FlightEstimate &est);
+  void reset() { count_ = 0; }
+
+ private:
+  uint8_t count_ = 0;
+};
+
+class MainDeployDetector {
+ public:
+  // TODO: true when descending and altitude <= config::kMainDeployAltitudeM.
+  //       Not used while the March timed recovery sequence fires both chutes.
+  bool update(const FlightEstimate &est);
+  void reset() {}
 };
 
 }  // namespace flight

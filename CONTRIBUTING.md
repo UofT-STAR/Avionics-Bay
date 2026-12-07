@@ -4,13 +4,17 @@ Set up first with the [setup checklist](docs/setup.md#setup-checklist), includin
 
 ## 1. Pick a task
 
-The code is a skeleton, and most work means implementing a `TODO`.
+March's flight logic is ported and works; most remaining work means implementing a `TODO` for the two-stage parts and new hardware.
 
-1. Find one: search the code for `TODO`, or ask Tymon. Good first tasks are the pure-C++ modules (`Filters`, `EventDetectors`, `FlightState`), because they need no hardware.
+1. Find one: use [Where to write code](docs/development.md#where-to-write-code) to find the file for the part you're interested in, then search it for `TODO`. Or ask Tymon. Good first tasks are in the pure-C++ modules (`Filters`, `EventDetectors`), because they need no hardware: for example vertical speed in `AltitudeFilter`, or `BurnoutDetector`.
 2. Tell Tymon which `TODO` you are taking, so two people don't do the same one.
 3. Keep it small: one module or one function per pull request.
 
-`TODO(hardware)` and `TODO(sim)` items are blocked on hardware details or simulation data. Check with Tymon before starting one.
+Tags on TODOs:
+
+- `TODO(march)`: code carried over from the March flight that works but is known to be bad, with the reason written next to it. Fixing these is high priority, and the `ApogeeDetector` one is a safety issue.
+- `TODO(GPS)`: places that need to use GPS data once `Gps` works.
+- `TODO(hardware)` and `TODO(sim)`: blocked on hardware details or simulation data. Check with Tymon before starting one.
 
 ## 2. Code rules
 

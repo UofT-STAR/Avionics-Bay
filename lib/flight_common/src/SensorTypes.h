@@ -12,12 +12,14 @@ struct Vector3 {
   float z = 0.0f;
 };
 
+// Filled by Gps (Gps.h).
 struct GpsFix {
   bool valid = false;
-  float latitudeDeg = 0.0f;
-  float longitudeDeg = 0.0f;
-  float altitudeM = 0.0f;
+  float latitudeDeg = 0.0f;   // TODO: float has ~1 m resolution here; use double or
+  float longitudeDeg = 0.0f;  //       int32 degrees*1e7 if more precision is needed
+  float altitudeM = 0.0f;     // above sea level, NOT above the pad
   uint8_t satellites = 0;
+  // TODO: add what the team needs, e.g. ground speed, course, HDOP, UTC time.
 };
 
 // One snapshot of every sensor. Filled by Sensors::read().

@@ -1,45 +1,64 @@
-// Pyro.h — igniter / ejection charge outputs.
+// Pyro.h — igniter outputs.
 //
 // SAFETY: this is the only module allowed to drive igniter pins.
-// TODO: decide the arming scheme with the team (physical switch, software arm
-//       after PreLaunch, both?). Nothing fires unless armed.
-// TODO: continuity sensing on each channel, if the hardware supports it.
-// TODO: firing must be non-blocking: fire() starts the pulse, update() ends it.
+//   - begin() must be the very first call in setup(): it drives every gate LOW.
+//   - Nothing fires unless armed. FlightCore arms automatically at launch
+//     detection (March had no arming at all).
+//     TODO: decide on a physical arming switch with the team.
+//   - Everything is non-blocking: call update() every loop.
+//
+// Working (March): the recovery sequence on the drogue (D6) and main (D8) channels.
+// TODO: separation and sustainer channels (pins not assigned yet).
+// TODO: continuity sensing, if the hardware supports it.
 #pragma once
 
 #include <stdint.h>
 
 namespace flight {
 
+class DataLogger;
+
 enum class PyroChannel : uint8_t {
   Drogue = 0,
   Main = 1,
-  Separation = 2,       // TODO: which stage owns the separation charge?
-  SustainerIgnition = 3 // top stage only
+  Separation = 2,        // TODO: which stage owns the separation charge?
+  SustainerIgnition = 3, // top stage only
 };
 
 class Pyro {
  public:
-  // Sets every channel's pin as output and LOW. Call first in setup().
-  void begin();
+  // Sets every connected channel's pin to OUTPUT, LOW. `log` may be null.
+  void begin(DataLogger *log);
 
   void arm();
-  void disarm();
+  void disarm();  // also forces every channel off
   bool isArmed() const { return armed_; }
 
-  // TODO: read continuity for a channel. Return false if unsupported.
+  // TODO: read continuity for a channel. Returns false if unsupported.
   bool hasContinuity(PyroChannel channel);
 
-  // Starts firing a channel for config::kPyroFireMs. Ignored if not armed.
-  // Returns true if the channel was fired.
-  bool fire(PyroChannel channel);
+  // Turns one channel on for `durationMs`. Ignored if not armed or not connected.
+  bool fire(PyroChannel channel, uint32_t durationMs, uint32_t nowMs);
 
-  // Call every loop: turns channels off when their pulse time is over.
+  // March recovery timeline (FlightConfig.h): drogue on, off, then main on, off.
+  void startRecoverySequence(uint32_t nowMs);
+  bool recoverySequenceRunning() const { return recoveryStep_ != 0; }
+
+  // Call every loop: advances the recovery sequence and ends finished pulses.
   void update(uint32_t nowMs);
 
  private:
+  static constexpr uint8_t kChannels = 4;
+
+  void setChannel(PyroChannel channel, bool on);
+  void logEvent(const char *event);
+
+  DataLogger *log_ = nullptr;
   bool armed_ = false;
-  // TODO: per-channel "on since" timestamps.
+  bool on_[kChannels] = {};
+  uint32_t offAtMs_[kChannels] = {};
+  uint8_t recoveryStep_ = 0;  // 0 = idle
+  uint32_t recoveryStartMs_ = 0;
 };
 
 }  // namespace flight
