@@ -1,6 +1,6 @@
 # Avionics Bay
 
-Arduino C++ code for UofT STAR's avionics bay, using PlatformIO. This repository includes an ICM-20948 sensor experiment and a larger program for sensor readings, SD logging, and flight-state handling.
+Flight software for UofT STAR's two-stage rocket, written in Arduino C++ with PlatformIO. Each stage has its own flight computer and its own program. Code they both need lives in a shared library.
 
 ## For those new to avionics
 
@@ -8,16 +8,23 @@ Start with **[Join the team and make your first contribution](docs/start-here.md
 
 **Avionics lead:** Tymon Cui ([@ccTymon](https://github.com/ccTymon)). For GitHub access, signing, permissions, or workflow problems, contact **Kai ([@KaiYT1](https://github.com/KaiYT1))**. Tymon coordinates avionics tasks and hardware sessions.
 
-## What currently builds
+## How the repository is organized
 
-| File | Role |
+| Path | Role |
 | --- | --- |
-| `platformio.ini` | Build settings, board selection, libraries, and serial settings. |
-| `src/test1.cpp` | **Current build target:** reads an ICM-20948 over I2C and prints X/Y acceleration. |
-| `src/main.cpp` | Larger avionics program; **excluded from the current build**. Contains deployment-output control. |
+| `platformio.ini` | Build settings. One environment per stage: `top_stage` and `bottom_stage`. |
+| `src/top/main.cpp` | Top stage (sustainer) state machine only. |
+| `src/bottom/main.cpp` | Bottom stage (booster) state machine only. |
+| `lib/flight_common/` | Code both stages share. `FlightCore` runs the shared per-loop work; see [development.md](docs/development.md#understand-the-code). |
 | `.vscode/extensions.json` | Recommends the PlatformIO IDE extension. |
 
-The board is described as an **Arduino Nano**, but its exact variant and bootloader remain unconfirmed. The default `legacy_uno` environment preserves the original working `board = uno` configuration; its name does not identify the physical board. The optional `nano` and `nano_old` environments target classic ATmega328P Nanos with newer and older bootloaders respectively. Confirm the hardware before choosing an upload environment.
+Put code in `lib/flight_common/` when both stages need it, and in `src/<stage>/` when only one stage does.
+
+**The code is a skeleton.** Functions have signatures and `TODO` comments but no working logic yet. It builds, but it does nothing in flight. Search for `TODO` to find work to pick up.
+
+**The board in `platformio.ini` is a placeholder.** The new flight computer's chip and pinout are not confirmed yet, so the `[board]` section still points at an ATmega328P so the code builds. Pins and thresholds in `FlightConfig.h` are `0` placeholders for the same reason.
+
+**Previous rocket:** last year's single-stage Arduino Nano code is not on `main`. It is kept in Git history under the tag `nano-2025` (the code flown on 28 March 2026).
 
 ## Terminal setup checklist
 
@@ -54,7 +61,7 @@ No commands for this step:
 3. In Desktop, select **File > Clone repository > URL**. Enter `https://github.com/UofT-STAR/Avionics-Bay` and choose a local folder.
 4. Open that folder in VS Code, then choose **Terminal > New Terminal**.
 
-**Pass:** VS Code's file list contains `platformio.ini` and a `src` folder. If you already cloned the project, open that existing folder rather than cloning again. A public repository can be cloned before you join the team; this does not prove you have permission to push.
+**Pass:** VS Code's file list contains `platformio.ini`, a `src` folder, and a `lib` folder. If you already cloned the project, open that existing folder rather than cloning again. A public repository can be cloned before you join the team; this does not prove you have permission to push.
 
 ### 3. Check that the terminal is inside the clone
 
@@ -181,14 +188,14 @@ PlatformIO Core, version 6.2.0
 
 **Pass:** a version appears. If the command is not found, follow the [PowerShell instructions](#if-powershell-cannot-find-pio), then return here. You do not need a board connected.
 
-### 9. Build the sensor experiment
+### 9. Build both stages
 
 Keep the terminal inside the repository folder.
 
 **Run:**
 
 ```sh
-pio run -e legacy_uno
+pio run
 ```
 
 **Example ending of a successful build; intermediate output omitted:**
@@ -196,12 +203,13 @@ pio run -e legacy_uno
 ```text
 Environment    Status    Duration
 -------------  --------  ------------
-legacy_uno     SUCCESS   00:00:06.366
+top_stage      SUCCESS   00:00:36.762
+bottom_stage   SUCCESS   00:00:20.490
 ```
 
 **Pass:** PlatformIO reports **SUCCESS**. The first run downloads dependencies and may take longer. If it fails, save the first meaningful error and ask for help; do not continue to uploading.
 
-This builds `src/test1.cpp` only. It does not upload anything, test the sensors, or validate `src/main.cpp`. `legacy_uno` preserves the previously working configuration; the actual board and bootloader still need confirmation before a hardware session.
+`pio run` builds both stages. To build one, run `pio run -e top_stage` or `pio run -e bottom_stage`. A build does not upload anything or test the sensors. The board setting is still a placeholder, so a successful build does not mean the code fits or runs on the new flight computer.
 
 ### 10. Make your first reviewed contribution
 
@@ -232,7 +240,7 @@ For future terminals, add `%USERPROFILE%\.platformio\penv\Scripts` to your **use
 
 ## First hardware session
 
-Use a teammate-approved sensor-only bench setup with deployment devices disconnected. Review the board, sensor breakout voltage requirements, power supply, and I2C wiring together before powering it. This repository does not yet provide a verified wiring diagram.
+Wait until the new flight computer's board is set in `platformio.ini`. Use a teammate-approved sensor-only bench setup with **igniters and deployment devices disconnected**: both stage programs drive the igniter outputs. Review the board, sensor breakout voltage requirements, power supply, and I2C wiring together before powering it. This repository does not yet provide a verified wiring diagram.
 
 Once the hardware matches the selected environment:
 
@@ -243,11 +251,13 @@ Once the hardware matches the selected environment:
    pio device list
    ```
 
-3. Upload the sensor experiment. Replace `YOUR_PORT` with the detected port, such as `COM7` on Windows:
+3. Upload the program for the stage you are testing. Replace `YOUR_PORT` with the detected port, such as `COM7` on Windows:
 
    ```sh
-   pio run -e legacy_uno -t upload --upload-port YOUR_PORT
+   pio run -e top_stage -t upload --upload-port YOUR_PORT
    ```
+
+   Use `bottom_stage` for the bottom computer. Check which computer is plugged in before uploading.
 
 4. Open the serial monitor:
 
@@ -255,9 +265,9 @@ Once the hardware matches the selected environment:
    pio device monitor --port YOUR_PORT --baud 115200
    ```
 
-The configuration currently hardcodes `COM5` for upload and monitoring. Explicit port arguments avoid changing the shared configuration for your machine. Close other serial monitors before uploading; use Ctrl+C to exit the CLI monitor.
+Ports are not set in the shared configuration, because each computer and laptop gets a different one. Pass the port on the command line rather than editing `platformio.ini`. Close other serial monitors before uploading; use Ctrl+C to exit the CLI monitor.
 
-**Expected observation:** two numeric columns, X and Y acceleration, when the IMU supplies data. Gently changing the sensor's orientation should change the readings. The experiment does not print an initialization success message or report initialization errors; silence is not proof that the sensor is working. Record the board, port, source revision, wiring reference, and observations.
+**Expected observation:** until the skeleton's `TODO`s are implemented, expect little or no serial output. Agree on what a bench test should show with Tymon before the session. Record the board, port, source revision, wiring reference, and observations.
 
 ## Learn the workflow
 
@@ -268,9 +278,10 @@ The configuration currently hardcodes `COM5` for upload and monitoring. Explicit
 
 These are open documentation questions, not established team policy:
 
-- Nano bootloader, hardware revision, and authoritative firmware branch or release.
+- The new flight computer's chip, board definition, and pinout for each stage.
+- What each stage does differently (separation, second-stage ignition, recovery) and whether the stages talk to each other.
 - Verified wiring diagram, sensor breakout models, voltage levels, and approved bench setup.
 - The support channel and reviewer rotation with Tymon, the avionics lead.
 - Required checks for merging and the separate process for hardware or flight approval.
 
-The default sensor exercise is a starting point for onboarding. This documentation does not establish flight readiness for `main.cpp`.
+This documentation does not establish flight readiness for either stage program.

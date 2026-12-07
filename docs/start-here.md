@@ -1,6 +1,6 @@
 # Start here: your first avionics contribution
 
-**Goal:** join Avionics, build the sensor experiment, and prepare a small reviewed contribution. No hardware is needed to start.
+**Goal:** join Avionics, build both stage programs, and prepare a small reviewed contribution. No hardware is needed to start.
 
 | Contact | Ask about |
 | --- | --- |
@@ -26,8 +26,8 @@ Agree on a small task with Tymon, then follow [CONTRIBUTING.md](../CONTRIBUTING.
 ## Ready for your next session
 
 - [ ] Accepted the organization invitation and joined Avionics.
-- [ ] Finished the README setup checklist and built the sensor experiment.
-- [ ] Understand that `test1.cpp` builds while `main.cpp` is excluded.
+- [ ] Finished the README setup checklist and built both stages with `pio run`.
+- [ ] Know where the top stage, bottom stage, and shared code live, and picked a `TODO` to work on.
 - [ ] Published a feature branch with a signed commit marked Verified on GitHub.
 - [ ] Opened a PR with test evidence and requested an Avionics-team review.
 

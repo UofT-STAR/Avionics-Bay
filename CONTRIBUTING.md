@@ -22,7 +22,7 @@ Keep generated build files, credentials, and personal serial-port changes out of
 
 The current `main` rules require **signed commits**, **at least one approving review**, **an Avionics-team approval**, and **approval of the latest reviewable push by someone other than its pusher**. A single eligible Avionics reviewer can satisfy the review requirements; these do not necessarily mean two approvals. An approval from outside Avionics alone is insufficient. Force pushes and branch deletion are also blocked on `main`.
 
-A build of `test1.cpp` does not validate edits to the excluded `main.cpp`. State this if your change touches it. For documentation-only changes, preview Markdown and check links and claims against the source; hardware tests are not needed unless validating hardware instructions.
+If you change `lib/flight_common`, build both stages (`pio run`), because both use it. A build alone does not validate behavior on hardware; say so in the PR. For documentation-only changes, preview Markdown and check links and claims against the source; hardware tests are not needed unless validating hardware instructions.
 
 ## Asking for help
 

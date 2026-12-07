@@ -1,32 +1,58 @@
 # Development, debugging, and testing
 
-## Understand the two programs
+## Understand the code
 
-`src/test1.cpp` uses SparkFun's ICM-20948 library. It starts serial communication at 115200 baud, initializes I2C, and prints X/Y acceleration when data is ready. Its `AD0_VAL` is `0`; check the sensor's address configuration against the actual breakout. Check the installed library's units before interpreting acceleration values.
+The code is a **skeleton**: every function has a signature and `TODO` comments, but no working logic yet. Pick a `TODO`, agree on it with Tymon, and implement it.
 
-`src/main.cpp` uses the MS5611 and ICM20948_WE libraries alongside SD and SPI. It initializes sensors and SD storage, estimates a ground altitude baseline, then runs a state machine with `PRE_LAUNCH`, `ASCENT`, `DESCENT`, and `LAND` states. It also controls deployment outputs. Review and testing of this program require a separately agreed setup; do not switch the onboarding exercise to it casually.
+### What goes where
 
-The two IMU libraries expose different APIs. Follow the library used by the source file you are changing rather than copying calls between the two programs.
+- **`lib/flight_common/src/`**: anything both stages do. If you are about to copy code from one stage to the other, put it here instead.
+- **`src/top/main.cpp`** and **`src/bottom/main.cpp`**: only that stage's state machine and decisions. Each file starts with a state diagram and the open questions for that stage.
+
+### Shared modules
+
+| Module | Job |
+| --- | --- |
+| `FlightCore` | Runs the shared work every loop (sensors → filter → log → telemetry → igniter timers → LED/buzzer) and owns the modules below. Each stage creates one `FlightCore` and calls `begin()` and `tick()`. |
+| `FlightConfig.h` | Every pin, timing, and threshold. No magic numbers in stage code. |
+| `FlightState` | Flight phases and their names. |
+| `SensorTypes.h` | Plain data: one sensor reading and the filtered estimate. |
+| `Sensors` | MS5611 barometer, ICM-20948 IMU, ADXL375 high-g accelerometer, GPS. |
+| `Filters` | Turns noisy readings into altitude, vertical speed, and acceleration. |
+| `EventDetectors` | Launch, burnout, apogee, main-deploy, and landing detection. |
+| `Pyro` | Arming and non-blocking igniter firing. The only code allowed to drive igniter pins. |
+| `DataLogger` | CSV flight log on the SD card. |
+| `StageLink` | Messages between the top and bottom computers, if the stages communicate. |
+| `Telemetry` | Radio downlink to the ground station. |
+| `StatusIndicator` | LED and buzzer codes for the pad crew. |
+
+`SensorTypes.h`, `Filters`, and `EventDetectors` contain no Arduino code on purpose, so they can be unit-tested on a computer once a PlatformIO `native` test environment is set up.
+
+### Rules for implementing
+
+- **No blocking:** never use `delay()` in flight code. Use timestamps (`core.stateEnteredMs()`, `millis()`).
+- **Change state only through `core.setState()`**, so every transition is logged.
+- **Igniters only through `Pyro`**, and only when armed.
 
 ## Build and inspect
 
 From the repository root in a PlatformIO terminal:
 
 ```sh
-pio run -e legacy_uno
+pio run
 ```
 
 For more compiler detail:
 
 ```sh
-pio run -e legacy_uno -v
+pio run -e top_stage -v
 ```
 
 If you suspect stale build output, clean and rebuild:
 
 ```sh
-pio run -e legacy_uno -t clean
-pio run -e legacy_uno
+pio run -t clean
+pio run
 ```
 
 Read the first meaningful compiler error before the later errors it causes. Check the file being compiled, selected environment, and dependency versions. The configuration contains a mix of version constraints and an unversioned `SD` dependency, so do not assume every fresh installation resolves identically.
@@ -39,8 +65,8 @@ Read the first meaningful compiler error before the later errors it causes. Chec
 | Library or platform installation fails | Read the download error and check network access; retain the error output. |
 | Upload fails or port cannot be opened | Confirm board and bootloader, detected port, data cable, and that no other monitor owns the port. |
 | Serial output is unreadable | Confirm monitor speed is 115200 baud. |
-| Sensor experiment prints nothing | Confirm the correct program was uploaded, then inspect sensor initialization, power, I2C wiring, address configuration, and data-ready status with a teammate. |
-| Edits appear to have no effect | Check `build_src_filter`: only `test1.cpp` currently builds. |
+| Stage program prints nothing | Confirm the correct program was uploaded, then inspect sensor initialization, power, I2C wiring, address configuration, and data-ready status with a teammate. |
+| Edits appear to have no effect | Check you edited the right stage (`src/top` or `src/bottom`) and built that environment. Changes in `lib/flight_common` affect both. |
 
 Add small, clearly labeled serial diagnostics around the failing operation. Avoid printing so much that it changes the timing you are trying to inspect. Record enough context to reproduce the issue before changing several things at once.
 
@@ -59,13 +85,11 @@ Use these levels as a proposed testing progression:
 
 For every test, record source revision, environment, hardware/setup if applicable, input or action, expected result, actual result, and pass/fail. If a check was not run, say so.
 
-## Source details that need review
+## Lessons from last year's code
 
-These observations concern the currently excluded `main.cpp` and are useful review topics, not validated fixes:
+Last year's Nano code (tag `nano-2025`) had these problems. Avoid repeating them:
 
-- **Logging units:** altitude is multiplied by 100 before conversion to `int16_t`, while the parameter name and comment say decimeters. The scale and representable range need agreement before using logs for analysis.
-- **Initialization failures:** several failure paths print an error and continue because their halt statements are commented out. Define the intended behavior when a sensor or SD initialization fails.
-- **Counters:** the ascent and landing checks do not reset their counters on every nonmatching sample. Clarify whether the intended requirement is consecutive readings or accumulated readings.
-- **Timing:** blocking delays and SD operations affect sampling and logging cadence; comments describing exact rates should not be treated as measurements.
-
-Keep changes to these behaviors separate from onboarding documentation and support them with reviewed requirements and reproducible tests.
+- **Log overflow:** altitude was stored in centimetres as `int16_t`, which overflows above about 327 m.
+- **Silent sensor failures:** failed sensors printed an error and the program carried on.
+- **Counters that never reset:** some checks counted matching readings without requiring them in a row.
+- **Blocking deployment:** the parachute sequence used blocking loops and `delay()`, so sampling stopped during it.
