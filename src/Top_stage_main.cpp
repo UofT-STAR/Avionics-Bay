@@ -24,7 +24,7 @@ float maxAlt = 0;
 int counter = 0;         // counter to track how many consecutive readings have been in a certain state (e.g. descent or landing)
 float groundlevel = 0;
 
-enum RocketState {PRE_LAUNCH, ASCENT, DESCENT, LAND};
+enum RocketState {PRE_LAUNCH, BOOST_1, STAGING, BOOST_2, DESCENT, LAND};
 RocketState currentState = PRE_LAUNCH;
 
 unsigned long lastLogTime = 0;  // writing data in sd card
@@ -171,6 +171,7 @@ void loop() {
     float currTemp = ms5611.getTemperature();
     float currAlt = ms5611.getAltitude() - groundlevel;
 
+    // TODO: also read from AXDL375 and pick minimum of both
     IMU.readSensor();
     xyzFloat gValue;
     IMU.getGValues(&gValue);
@@ -188,12 +189,13 @@ void loop() {
 
         if (counter >= 10) {
           counter = 0;
-          currentState = ASCENT;
+          currentState = BOOST_1;
           Serial.println(F("LAUNCHED"));
 
+          // TODO: Update how flight logs are being written (flush instead of open and closing files)
           File file = SD.open("DATALOG.TXT", FILE_WRITE);
           if (file){
-            file.println(F("PRE_LAUNCH->ASCENT,,,"));
+            file.println(F("PRE_LAUNCH->BOOST_1,,,"));
             file.close();
           }
         }
@@ -204,6 +206,7 @@ void loop() {
           Serial.println(currAlt);
           Serial.println(currAccZ);
           log_data(
+            // TODO: Log more data
             (int16_t)(currAlt * 100.0f),
             (int16_t)(currTemp * 100.0f),
             (int16_t)(currAccZ * 100.0f),
@@ -212,7 +215,7 @@ void loop() {
         }
         break;
 
-      case ASCENT:
+      case BOOST_1:
 
         // if not descending reset counter
         if (currAlt > maxAlt) {
@@ -235,7 +238,7 @@ void loop() {
         // timer to log data
         if (currentTime - lastLogTime >= logInterval) {
           lastLogTime = currentTime;
-          Serial.print(F("ASCENT"));
+          Serial.print(F("Boosting_1"));
           log_data(
             (int16_t)(currAlt * 100.0f),
             (int16_t)(currTemp * 100.0f),
