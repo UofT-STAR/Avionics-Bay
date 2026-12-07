@@ -1,13 +1,12 @@
 // FlightConfig.h — every tunable number for both stages, in one place.
 //
-// Rule: no magic numbers in the stage programs. If a value might change between
-// test flights, it belongs here with a comment saying where it came from.
+// Values marked "March" are from the single-stage flight on 2026-03-28
+// (git tag nano-2025). They flew, but they were tuned for that rocket.
+// TODO(sim): re-check every threshold against this rocket's simulation and write
+//            the source (sim file + date) next to each value.
 //
-// TODO(hardware): fill in pins from the new flight computer's schematic.
-// TODO(sim): set every threshold from OpenRocket/RASAero simulation data and
-//            write the source (sim file + date) next to each value.
-// TODO: if a value differs between stages, add it under the stage namespaces below
-//       instead of using #ifdef in shared code.
+// Pins and buses are in BoardConfig.h. This file has no Arduino code, so the
+// detectors that use it can be unit-tested on a computer.
 #pragma once
 
 #include <stdint.h>
@@ -16,62 +15,75 @@ namespace flight {
 namespace config {
 
 // ---------------------------------------------------------------------------
-// Pins — TODO(hardware): all placeholders until the pinout is final.
-// ---------------------------------------------------------------------------
-constexpr uint8_t kSdChipSelectPin = 0;      // TODO: SD card CS pin
-constexpr uint8_t kPyroDroguePin = 0;        // TODO: drogue igniter MOSFET gate
-constexpr uint8_t kPyroMainPin = 0;          // TODO: main chute igniter MOSFET gate
-constexpr uint8_t kPyroSeparationPin = 0;    // TODO: stage separation charge (bottom stage?)
-constexpr uint8_t kPyroSustainerPin = 0;     // TODO: sustainer motor igniter (top stage)
-constexpr uint8_t kPyroArmSwitchPin = 0;     // TODO: physical arming switch input, if any
-constexpr uint8_t kStatusLedPin = 0;         // TODO
-constexpr uint8_t kBuzzerPin = 0;            // TODO
-
-// ---------------------------------------------------------------------------
-// Buses and addresses
-// ---------------------------------------------------------------------------
-constexpr uint32_t kSerialBaud = 115200;
-constexpr uint32_t kI2cClockHz = 400000;     // TODO: confirm all I2C sensors support 400 kHz
-constexpr uint8_t kImuI2cAddress = 0x68;     // ICM-20948 (0x69 if AD0 is high) — TODO: confirm
-constexpr uint8_t kHighGI2cAddress = 0x53;   // ADXL375 — TODO: confirm, or use SPI
-// TODO: barometer address/bus, GPS UART, radio pins, stage-link pins.
-
-// ---------------------------------------------------------------------------
 // Timing (ms)
 // ---------------------------------------------------------------------------
-constexpr unsigned long kSampleIntervalMs = 0;        // TODO: sensor loop rate (e.g. 10–20 ms)
-constexpr unsigned long kLogIntervalFlightMs = 0;     // TODO: log rate in flight
-constexpr unsigned long kLogIntervalPadMs = 0;        // TODO: log rate on the pad
-constexpr unsigned long kTelemetryIntervalMs = 0;     // TODO: radio downlink rate
+constexpr unsigned long kSampleIntervalMs = 50;         // March: sensors read every 50 ms
+constexpr unsigned long kLogIntervalFlightMs = 200;     // March: 5 lines/s in flight
+constexpr unsigned long kLogIntervalPadMs = 1000;       // March: 1 line/s on the pad
+constexpr unsigned long kTelemetryIntervalMs = 0;       // TODO: radio downlink rate
 
 // ---------------------------------------------------------------------------
-// Event detection — TODO(sim): every value here.
+// Launch detection (March)
+// Launch if, for kLaunchConfirmSamples samples in a row, any of:
+//   altitude > kLaunchAltitudeM
+//   altitude > kLaunchAltitudeWithAccelM and accel > kLaunchAccelG
+//   accel > kLaunchHardAccelG
 // ---------------------------------------------------------------------------
-constexpr float kLaunchAccelG = 0.0f;           // TODO: accel that means "motor lit"
-constexpr uint8_t kLaunchConfirmSamples = 0;    // TODO: consecutive samples required
-constexpr float kBurnoutAccelG = 0.0f;          // TODO: accel below this = motor burned out
-constexpr uint8_t kBurnoutConfirmSamples = 0;   // TODO
-constexpr float kApogeeVelocityMps = 0.0f;      // TODO: vertical speed at/below this = apogee
-constexpr uint8_t kApogeeConfirmSamples = 0;    // TODO
-constexpr float kLandedSpeedMps = 0.0f;         // TODO: |vertical speed| below this = landed
-constexpr unsigned long kLandedConfirmMs = 0;   // TODO: how long it must stay still
+constexpr float kLaunchAltitudeM = 40.0f;
+constexpr float kLaunchAltitudeWithAccelM = 20.0f;
+constexpr float kLaunchAccelG = 4.0f;
+constexpr float kLaunchHardAccelG = 5.0f;
+constexpr uint8_t kLaunchConfirmSamples = 10;
 
 // ---------------------------------------------------------------------------
-// Recovery
+// Apogee detection (March)
+// A sample "looks like descent" if altitude < max - kApogeeAltitudeDropM or
+// accel < kApogeeAccelG. Fires after kApogeeConfirmSamples such samples; the
+// count resets only when a new max altitude is reached (not strictly in a row).
 // ---------------------------------------------------------------------------
-constexpr float kMainDeployAltitudeM = 0.0f;    // TODO: main chute deploy altitude AGL
-constexpr unsigned long kPyroFireMs = 0;        // TODO: igniter on-time (check igniter datasheet)
+constexpr float kApogeeAltitudeDropM = 10.0f;
+constexpr float kApogeeAccelG = -1.0f;
+constexpr uint8_t kApogeeConfirmSamples = 10;
 
 // ---------------------------------------------------------------------------
-// Ground calibration
+// Landing detection (March)
+// Landed after kLandedConfirmSamples samples at or below kLandedAltitudeM
+// (accumulated, not in a row).
 // ---------------------------------------------------------------------------
-constexpr uint8_t kGroundSamples = 20;          // TODO: confirm
+constexpr float kLandedAltitudeM = 10.0f;
+constexpr uint8_t kLandedConfirmSamples = 20;
+
+// ---------------------------------------------------------------------------
+// Not used in March — needed for two stages.
+// ---------------------------------------------------------------------------
+constexpr float kBurnoutAccelG = 0.0f;           // TODO(sim): accel below this = motor burned out
+constexpr uint8_t kBurnoutConfirmSamples = 0;    // TODO(sim)
+constexpr float kMainDeployAltitudeM = 0.0f;     // TODO: separate main deploy altitude (dual deploy)
+
+// ---------------------------------------------------------------------------
+// Recovery sequence (March), in ms after apogee is detected:
+//   drogue igniter on at 0, off at kDrogueOffMs
+//   main igniter on at kMainOnMs, off at kMainOffMs
+// ---------------------------------------------------------------------------
+constexpr unsigned long kDrogueOffMs = 1500;
+constexpr unsigned long kMainOnMs = 4500;
+constexpr unsigned long kMainOffMs = 6000;
+
+// ---------------------------------------------------------------------------
+// Ground calibration (March): median of kGroundSamples barometer readings.
+// ---------------------------------------------------------------------------
+constexpr uint8_t kGroundSamples = 20;
 constexpr unsigned long kGroundSampleDelayMs = 50;
+
+// ---------------------------------------------------------------------------
+// GPS
+// ---------------------------------------------------------------------------
+constexpr uint32_t kGpsFixMaxAgeMs = 2000;  // TODO: older fix = "no fix" (status, telemetry)
 
 // ---------------------------------------------------------------------------
 // Logging
 // ---------------------------------------------------------------------------
-constexpr const char *kLogFilePrefix = "FLT";   // TODO: naming scheme, e.g. FLT001.CSV, never overwrite
+constexpr const char *kLogFilePath = "/DATALOG.TXT";  // March file name. TODO: new file per power-on
 
 // ---------------------------------------------------------------------------
 // Stage-specific settings

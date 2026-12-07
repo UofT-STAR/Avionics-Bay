@@ -5,7 +5,9 @@
 namespace flight {
 
 void StatusIndicator::begin() {
-  // TODO: pinMode for config::kStatusLedPin and config::kBuzzerPin.
+  // TODO: pinMode for the status LED and buzzer pins (add them to BoardConfig.h).
+  //       The Nano ESP32 has an RGB LED (LED_RED/LED_GREEN/LED_BLUE); LED_BUILTIN
+  //       is D13, which is the SPI clock, so don't use it.
 }
 
 void StatusIndicator::update(uint32_t nowMs, FlightState state, bool pyrosArmed,

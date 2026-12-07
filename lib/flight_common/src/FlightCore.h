@@ -1,16 +1,16 @@
 // FlightCore.h — everything both stages do every loop, in one place.
 //
 // Both stage programs create one FlightCore and call begin() / tick(). A stage's
-// main.cpp should only contain what is different about that stage: its state
-// machine and the decisions it makes (which detector, which pyro, which message).
+// main.cpp only contains what is different about that stage: its state machine.
 //
-// Shared by top and bottom:
-//   sensors → filter → log → telemetry → pyro timers → status LED/buzzer
+// Every loop (March rates, FlightConfig.h):
+//   pyro timers → sensors → filter → SD log → telemetry → status LED/buzzer
 //
-// TODO: if code starts being copy-pasted between src/top and src/bottom, move it here
-//       (or into another lib/flight_common module) instead.
+// If code starts being copy-pasted between src/top and src/bottom, move it here
+// (or into another lib/flight_common module) instead.
 #pragma once
 
+#include "Board.h"
 #include "DataLogger.h"
 #include "EventDetectors.h"
 #include "Filters.h"
@@ -30,33 +30,41 @@ class FlightCore {
  public:
   explicit FlightCore(StageId stage) : stage_(stage) {}
 
-  // Shared startup, in a safe order:
-  //   pyro outputs LOW → serial → status → sensors → logger → link → telemetry
-  //   → ground calibration → state = PreLaunch.
-  // TODO: decide what happens if begin() of a critical part fails (state = Fault?).
+  // Startup in a safe order:
+  //   igniters LOW → serial/I2C/SPI → barometer, IMU → SD → ground calibration
+  //   → PreLaunch.
+  // TODO: decide what a failed critical sensor should do (Fault? refuse to arm?).
+  //       March carried on regardless, and so does this for now.
   void begin();
 
-  // Shared per-loop work. Returns true when a new sample was taken (at
+  // Shared per-loop work. Returns true when a new sample was taken (every
   // config::kSampleIntervalMs); the stage runs its state machine only then.
-  // TODO: read sensors, update filter, log sample, telemetry, pyro.update(), status.
-  // TODO: measure loop time and log overruns.
   bool tick();
 
-  // Changes state, logs the transition, tells the other stage if needed.
-  // Stages must change state only through this.
+  // Changes state and logs "OLD->NEW". Stages change state only through this.
   void setState(FlightState next);
 
-  // Logs an event line with the current time.
+  // Logs an event line and prints it.
   void event(const char *name);
+
+  // Flight steps both stages share (March logic). A stage calls the ones that
+  // fit its current state; each changes state itself when its event happens.
+  void checkLaunch();          // PreLaunch: launch -> arm pyros, Boost1
+  void checkApogeeRecovery();  // climbing: apogee -> recovery sequence, Descent
+  void checkLanding();         // Descent: landed -> Landed
+  void whileLanded();          // Landed: disarm once the recovery sequence is over
 
   FlightState state() const { return state_; }
   StageId stage() const { return stage_; }
+  uint32_t now() const { return nowMs_; }
   uint32_t stateEnteredMs() const { return stateEnteredMs_; }
   const SensorReading &reading() const { return reading_; }
   const FlightEstimate &estimate() const { return filter_.estimate(); }
 
   // Shared modules, so stage code can use them directly.
+  Board board;
   Pyro pyro;
+  Sensors sensors;
   DataLogger logger;
   StageLink link;
   Telemetry telemetry;
@@ -70,12 +78,16 @@ class FlightCore {
   LandingDetector landing;
 
  private:
+  void logIfDue();
+
   StageId stage_;
   FlightState state_ = FlightState::Startup;
+  uint32_t nowMs_ = 0;
   uint32_t stateEnteredMs_ = 0;
   uint32_t lastSampleMs_ = 0;
+  uint32_t lastLogMs_ = 0;
+  bool sensorsOk_ = false;
 
-  Sensors sensors_;
   AltitudeFilter filter_;
   SensorReading reading_;
 };

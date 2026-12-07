@@ -3,7 +3,9 @@
 // TODO(hardware): which radio (LoRa? XBee?), frequency, and is it on both stages?
 // TODO: packet format (binary, fixed size, with checksum) — document it for the
 //       ground station software.
-// TODO: GPS position is the priority after landing, for recovery.
+// TODO(GPS): include reading.gps (lat, lon, satellites) in every packet.
+// TODO(GPS): after landing, send position only, at a slower rate, for as long
+//            as the battery lasts — this is how the rocket gets found.
 #pragma once
 
 #include "FlightState.h"

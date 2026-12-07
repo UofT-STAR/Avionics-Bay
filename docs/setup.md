@@ -187,7 +187,7 @@ bottom_stage   SUCCESS   00:00:20.490
 
 **Pass:** PlatformIO reports **SUCCESS**. The first run downloads dependencies and may take longer. If it fails, save the first meaningful error and ask for help; do not continue to uploading.
 
-`pio run` builds both stages. To build one, run `pio run -e top_stage` or `pio run -e bottom_stage`. A build does not upload anything or test the sensors. The board setting is still a placeholder, so a successful build does not mean the code fits or runs on the new flight computer.
+`pio run` builds both stages. To build one, run `pio run -e top_stage` or `pio run -e bottom_stage`. A build does not upload anything or test the sensors. The first build downloads the ESP32 toolchain, which is large and can take several minutes.
 
 ### 10. Make your first reviewed contribution
 
@@ -218,7 +218,7 @@ For future terminals, add `%USERPROFILE%\.platformio\penv\Scripts` to your **use
 
 ## First hardware session
 
-Wait until the new flight computer's board is set in `platformio.ini`. Use a teammate-approved sensor-only bench setup with **igniters and deployment devices disconnected**: both stage programs drive the igniter outputs. Review the board, sensor breakout voltage requirements, power supply, and I2C wiring together before powering it. This repository does not yet provide a verified wiring diagram.
+Use a teammate-approved sensor-only bench setup with **igniters and deployment devices disconnected**: both stage programs drive the igniter outputs. Review the board, sensor breakout voltage requirements, power supply, and I2C wiring together before powering it. The Nano ESP32 runs at 3.3 V; read the warnings at the top of `lib/flight_common/src/BoardConfig.h` first. This repository does not yet provide a verified wiring diagram.
 
 Once the hardware matches the selected environment:
 
@@ -245,4 +245,4 @@ Once the hardware matches the selected environment:
 
 Ports are not set in the shared configuration, because each computer and laptop gets a different one. Pass the port on the command line rather than editing `platformio.ini`. Close other serial monitors before uploading; use Ctrl+C to exit the CLI monitor.
 
-**Expected observation:** until the skeleton's `TODO`s are implemented, expect little or no serial output. Agree on what a bench test should show with Tymon before the session. Record the board, port, source revision, wiring reference, and observations.
+**Expected observation:** `== TOP STAGE ==` or `== BOTTOM STAGE ==`, then `MS5611 OK`, `ICM OK`, and `SD OK` (or `failed` for a part that didn't start), then `Ground level: ...`, `STARTUP->PRE_LAUNCH`, and a `station:` line with altitude and vertical acceleration once per second. Gently tilting the board should change the acceleration. Do not try to trigger launch on the bench with igniters connected. Record the board, port, source revision, wiring reference, and observations.

@@ -1,32 +1,66 @@
 # Development, debugging, and testing
 
+## Where to write code
+
+Find the part you want to work on, open that file, and search it for `TODO`. All shared files are in `lib/flight_common/src/`.
+
+| I want to work on... | Open | Where in the file |
+| --- | --- | --- |
+| **GPS** | `Gps.h` / `Gps.cpp` | `begin()`, `update()`, `hasRecentFix()`. Pins and baud in `BoardConfig.h`. Then search for `TODO(GPS)` in `DataLogger.h`, `Telemetry.h`, `StatusIndicator.h`, `FlightCore.cpp` |
+| Barometer or IMU | `Sensors.cpp` | `beginBarometer()`, `beginImu()`, `read()` |
+| High-g accelerometer (ADXL375) | `Sensors.cpp` | `beginHighG()`, `read()`. Address in `BoardConfig.h` |
+| Altitude, vertical speed, tilt | `Filters.cpp` | `AltitudeFilter::update()` |
+| Launch, apogee, landing detection | `EventDetectors.cpp` | that detector's `update()`. Thresholds in `FlightConfig.h` |
+| Burnout or main-chute detection | `EventDetectors.cpp` | `BurnoutDetector::update()`, `MainDeployDetector::update()` |
+| Igniters, arming, continuity | `Pyro.cpp` | `arm()`, `fire()`, `hasContinuity()`, `update()` |
+| SD log format or file naming | `DataLogger.cpp` | `begin()`, `logSample()`, `logEvent()` |
+| Radio to the ground station | `Telemetry.cpp` | `begin()`, `update()` |
+| Messages between the two computers | `StageLink.cpp` | `begin()`, `send()`, `receive()` |
+| LED and buzzer codes | `StatusIndicator.cpp` | `begin()`, `update()` |
+| Pins and buses | `BoardConfig.h`, `Board.cpp` | constants; `Board::begin()` |
+| Thresholds and timings | `FlightConfig.h` | the matching constant |
+| Startup order or the main loop | `FlightCore.cpp` | `begin()`, `tick()` |
+| Separation, sustainer ignition, what one stage does differently | `src/top/main.cpp` or `src/bottom/main.cpp` | the `handle...()` function for that flight state |
+
+If your change doesn't fit a row, ask Tymon before adding a new file.
+
 ## Understand the code
 
-The code is a **skeleton**: every function has a signature and `TODO` comments, but no working logic yet. Pick a `TODO`, agree on it with Tymon, and implement it.
+Both stages run on an **Arduino Nano ESP32** (ESP32-S3, 3.3 V). The logic that flew in March 2026 is ported into the shared modules, and the newer parts are still `TODO`s. Pick a `TODO`, agree on it with Tymon, and implement it.
 
 ### What goes where
 
 - **`lib/flight_common/src/`**: anything both stages do. If you are about to copy code from one stage to the other, put it here instead.
-- **`src/top/main.cpp`** and **`src/bottom/main.cpp`**: only that stage's state machine and decisions. Each file starts with a state diagram and the open questions for that stage.
+- **`src/top/main.cpp`** and **`src/bottom/main.cpp`**: only that stage's state machine and decisions. Each file starts with what works now, the target state diagram, and the open questions for that stage.
 
 ### Shared modules
 
-| Module | Job |
-| --- | --- |
-| `FlightCore` | Runs the shared work every loop (sensors → filter → log → telemetry → igniter timers → LED/buzzer) and owns the modules below. Each stage creates one `FlightCore` and calls `begin()` and `tick()`. |
-| `FlightConfig.h` | Every pin, timing, and threshold. No magic numbers in stage code. |
-| `FlightState` | Flight phases and their names. |
-| `SensorTypes.h` | Plain data: one sensor reading and the filtered estimate. |
-| `Sensors` | MS5611 barometer, ICM-20948 IMU, ADXL375 high-g accelerometer, GPS. |
-| `Filters` | Turns noisy readings into altitude, vertical speed, and acceleration. |
-| `EventDetectors` | Launch, burnout, apogee, main-deploy, and landing detection. |
-| `Pyro` | Arming and non-blocking igniter firing. The only code allowed to drive igniter pins. |
-| `DataLogger` | CSV flight log on the SD card. |
-| `StageLink` | Messages between the top and bottom computers, if the stages communicate. |
-| `Telemetry` | Radio downlink to the ground station. |
-| `StatusIndicator` | LED and buzzer codes for the pad crew. |
+| Module | Job | Status |
+| --- | --- | --- |
+| `FlightCore` | Startup order and the shared loop (igniter timers → sensors → filter → log → telemetry → LED/buzzer). Also the shared flight steps `checkLaunch`, `checkApogeeRecovery`, `checkLanding`. | Working |
+| `Board`, `BoardConfig.h` | Nano ESP32 pins and buses. Starts serial, I2C, and SPI before any device uses them. | Working |
+| `FlightConfig.h` | Every timing and threshold. No magic numbers in stage code. | March values |
+| `FlightState` | Flight phases and their names. | Working |
+| `SensorTypes.h` | Plain data: one sensor reading and the filtered estimate. | Working |
+| `Sensors` | MS5611 barometer and ICM-20948 IMU, ground calibration. Starts `Gps` and copies its fix. | Working; high-g `TODO` |
+| `Gps` | GPS receiver on Serial1: parsing, fix, configuration. | `TODO` |
+| `Filters` | Median, and the altitude/acceleration estimate. | Pass-through like March; vertical speed `TODO` |
+| `EventDetectors` | Launch, apogee, landing (March logic); burnout, main deploy. | Burnout and main deploy `TODO` |
+| `Pyro` | Arming, non-blocking firing, and March's recovery sequence. The only code allowed to drive igniter pins. | Working; continuity `TODO` |
+| `DataLogger` | March CSV log on the SD card. | Working; new file per flight `TODO` |
+| `StageLink` | Messages between the top and bottom computers, if the stages communicate. | `TODO` |
+| `Telemetry` | Radio downlink to the ground station. | `TODO` |
+| `StatusIndicator` | LED and buzzer codes for the pad crew. | `TODO` |
 
-`SensorTypes.h`, `Filters`, and `EventDetectors` contain no Arduino code on purpose, so they can be unit-tested on a computer once a PlatformIO `native` test environment is set up.
+`SensorTypes.h`, `FlightConfig.h`, `Filters`, and `EventDetectors` contain no Arduino code on purpose, so they can be unit-tested on a computer once a PlatformIO `native` test environment is set up.
+
+### What changed from the March code
+
+- **Recovery sequence is non-blocking.** The timeline is the same (drogue 0–1.5 s, main 4.5–6 s after apogee), but sampling and logging keep running during it.
+- **Igniters are armed at launch detection.** March had no arming, so nothing could stop a misfire on the pad.
+- **Log values are 32-bit**, so altitude no longer overflows above about 327 m. The text format is the same, but the state numbers follow `FlightState.h`.
+- **The log appends.** On the ESP32, `FILE_WRITE` would erase the file each time, so the logger uses `FILE_APPEND`.
+- **Pins use the board labels** (`D6`, `D10`, `A4`), which the Nano ESP32 core maps to the right ESP32-S3 GPIO.
 
 ### Rules for implementing
 
@@ -87,9 +121,14 @@ For every test, record source revision, environment, hardware/setup if applicabl
 
 ## Lessons from last year's code
 
-Last year's Nano code (tag `nano-2025`) had these problems. Avoid repeating them:
+Last year's Nano code (tag `nano-2025`) had these problems:
 
-- **Log overflow:** altitude was stored in centimetres as `int16_t`, which overflows above about 327 m.
-- **Silent sensor failures:** failed sensors printed an error and the program carried on.
-- **Counters that never reset:** some checks counted matching readings without requiring them in a row.
-- **Blocking deployment:** the parachute sequence used blocking loops and `delay()`, so sampling stopped during it.
+- **Log overflow** (fixed in the port): altitude was stored in centimetres as `int16_t`, which overflows above about 327 m.
+- **Blocking deployment** (fixed in the port): the parachute sequence used blocking loops and `delay()`, so sampling stopped during it.
+- **Silent sensor failures** (still open): failed sensors print an error and the program carries on.
+- **Counters that don't need readings in a row** (still open): apogee and landing count matching readings without requiring them to be consecutive.
+- **IMU range** (still open, confirmed): the ICM-20948 library defaults to ±2 g and March never changed it, so the 4 g and 5 g launch conditions could never trigger. Launch was detected by altitude only.
+- **Apogee on acceleration** (still open, dangerous for two stages): any reading below −1 g counts towards apogee, and drag after burnout produces exactly that while the rocket is still climbing.
+- **Logger opens and closes the file for every line** (still open): this stalls the loop on every write.
+
+Every one of these is marked `TODO(march)` in the code. Search for it to find them all.
