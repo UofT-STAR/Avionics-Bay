@@ -61,7 +61,7 @@ Read the first meaningful compiler error before the later errors it causes. Chec
 
 | Symptom | First checks |
 | --- | --- |
-| `pio` is not recognized | Follow the [PowerShell PATH instructions](../README.md#if-powershell-cannot-find-pio), or open a PlatformIO terminal in VS Code. |
+| `pio` is not recognized | Follow the [PowerShell PATH instructions](setup.md#if-powershell-cannot-find-pio), or open a PlatformIO terminal in VS Code. |
 | Library or platform installation fails | Read the download error and check network access; retain the error output. |
 | Upload fails or port cannot be opened | Confirm board and bootloader, detected port, data cable, and that no other monitor owns the port. |
 | Serial output is unreadable | Confirm monitor speed is 115200 baud. |

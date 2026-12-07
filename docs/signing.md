@@ -148,6 +148,6 @@ In GitHub Desktop, publish or push your feature branch. Open its latest commit o
 
 If the badge is absent or Unverified, click its details and ask Kai to check the account, key type, and commit email. Do not create extra test commits or rewrite published history without coordinating. A local SSH verification command may also require an allowed-signers file; that is separate from GitHub's verification.
 
-Continue with [the PR and review instructions](../CONTRIBUTING.md#open-a-pull-request-and-get-review). Signing and a successful push do not replace the required Avionics-team approval.
+Continue with [the PR and review instructions](../CONTRIBUTING.md#4-open-a-pull-request). Signing and a successful push do not replace the required Avionics-team approval.
 
 References: [GitHub signing configuration](https://docs.github.com/en/authentication/managing-commit-signature-verification/telling-git-about-your-signing-key), [Git signing-key configuration](https://git-scm.com/docs/git-config#Documentation/git-config.txt-usersigningKey), and [commit-signing behavior](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
