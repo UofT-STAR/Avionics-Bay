@@ -104,6 +104,8 @@ void setup() {
   Serial.println(groundlevel);
 }
 
+// TODO: update files writting logic
+// TODO: Log more data from new components, such as G-force,
 void log_data(int16_t altDm, int16_t tempCentiC, int16_t accZCentiG, uint8_t state){
   File file = SD.open("DATALOG.TXT", FILE_WRITE);
   if (file){
@@ -206,7 +208,6 @@ void loop() {
           Serial.println(currAlt);
           Serial.println(currAccZ);
           log_data(
-            // TODO: Log more data
             (int16_t)(currAlt * 100.0f),
             (int16_t)(currTemp * 100.0f),
             (int16_t)(currAccZ * 100.0f),
