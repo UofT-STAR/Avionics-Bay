@@ -15,7 +15,7 @@ Organization membership alone gives Read access; Avionics membership supplies Wr
 
 ## 2. Follow the setup walkthrough once
 
-Use the **[README terminal setup checklist](../README.md#terminal-setup-checklist)** as the single detailed walkthrough for installing tools, cloning, checking identity, signing, and building. It gives small command blocks, expected results, and recovery steps. Do not repeat the walkthrough if you already completed it.
+Use the **[setup checklist](setup.md#setup-checklist)** as the single detailed walkthrough for installing tools, cloning, checking identity, signing, and building. It gives small command blocks, expected results, and recovery steps. Do not repeat the walkthrough if you already completed it.
 
 At the signing step, use [the guided signing session with Kai](signing.md) if you need a new setup. You can continue reading code and building while arranging that session; finish signing before making your first contribution commit.
 
@@ -26,9 +26,9 @@ Agree on a small task with Tymon, then follow [CONTRIBUTING.md](../CONTRIBUTING.
 ## Ready for your next session
 
 - [ ] Accepted the organization invitation and joined Avionics.
-- [ ] Finished the README setup checklist and built both stages with `pio run`.
+- [ ] Finished the setup checklist and built both stages with `pio run`.
 - [ ] Know where the top stage, bottom stage, and shared code live, and picked a `TODO` to work on.
 - [ ] Published a feature branch with a signed commit marked Verified on GitHub.
 - [ ] Opened a PR with test evidence and requested an Avionics-team review.
 
-For troubleshooting, see [development.md](development.md). Arrange the [first hardware session](../README.md#first-hardware-session) separately with a teammate; completing software setup does not establish hardware or flight readiness.
+For troubleshooting, see [development.md](development.md). Arrange the [first hardware session](setup.md#first-hardware-session) separately with a teammate; completing software setup does not establish hardware or flight readiness.

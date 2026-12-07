@@ -1,29 +1,59 @@
-# Contributing to firmware
+# Contributing
 
-Complete the [README setup checklist](README.md#terminal-setup-checklist) first. Coordinate avionics tasks and firmware review with Tymon Cui (@ccTymon); ask Kai (@KaiYT1) about GitHub access, signing, or workflow errors. If you need signing setup, follow [the guided session](docs/signing.md).
+Set up first with the [setup checklist](docs/setup.md#setup-checklist), including [commit signing](docs/signing.md). Coordinate tasks and firmware review with **Tymon** (@ccTymon). Ask **Kai** (@KaiYT1) about GitHub access, signing, or workflow errors.
 
-## Make a focused change
+## 1. Pick a task
 
-1. In GitHub Desktop, select **Avionics-Bay** and fetch changes. Update your branch when your working tree is clean.
-2. Create a descriptive feature branch, such as `docs/clarify-setup`. Do not work directly on `main`.
-3. Agree on a small task with Tymon, make the change, and inspect every affected file in **Changes**.
-4. Run the checks relevant to your change. See [development.md](docs/development.md#testing-and-evidence).
-5. Commit only the intended files using your verified signing setup. Publish the branch and confirm GitHub shows **Verified** on the commit. The [signing guide](docs/signing.md#5-make-your-first-real-signed-commit) includes a terminal path if Desktop signing is not yet working.
+The code is a skeleton, and most work means implementing a `TODO`.
 
-Keep generated build files, credentials, and personal serial-port changes out of commits. Avoid mixing unrelated formatting changes with behavior changes.
+1. Find one: search the code for `TODO`, or ask Tymon. Good first tasks are the pure-C++ modules (`Filters`, `EventDetectors`, `FlightState`), because they need no hardware.
+2. Tell Tymon which `TODO` you are taking, so two people don't do the same one.
+3. Keep it small: one module or one function per pull request.
 
-## Open a pull request and get review
+`TODO(hardware)` and `TODO(sim)` items are blocked on hardware details or simulation data. Check with Tymon before starting one.
 
-1. Open a PR from your feature branch into `main`.
-2. Under **Reviewers**, request **UofT-STAR/Avionics**. GitHub may already have requested the team automatically; keep that request. If it is unavailable, ask Kai to check team access. Coordinate a suitable firmware reviewer with Tymon.
-3. Include the purpose, affected source/environment, checks performed, results, and anything you could not test. For hardware tests, include the board/revision, wiring reference, setup, and relevant observations.
-4. Ask an Avionics teammate other than the author/latest pusher to review and approve. After further pushes, ensure the latest reviewable push receives the required approval before merging.
-5. Merge only when GitHub reports the requirements are satisfied. Ask Kai about a blocked merge rather than bypassing the rules.
+## 2. Code rules
 
-The current `main` rules require **signed commits**, **at least one approving review**, **an Avionics-team approval**, and **approval of the latest reviewable push by someone other than its pusher**. A single eligible Avionics reviewer can satisfy the review requirements; these do not necessarily mean two approvals. An approval from outside Avionics alone is insufficient. Force pushes and branch deletion are also blocked on `main`.
+- **Where code goes:** both stages → `lib/flight_common/`; one stage → `src/top/` or `src/bottom/`. Never copy code between stages; move it to the shared library instead.
+- **No magic numbers:** pins, timings, and thresholds go in `FlightConfig.h`, with a comment saying where the value came from (datasheet, simulation file, test).
+- **No blocking:** no `delay()` or waiting loops in flight code. Use `millis()` and timestamps.
+- **State changes** only through `core.setState()`, so every transition is logged.
+- **Igniters** only through `Pyro`, and only when armed.
+- **Keep TODOs accurate:** delete a `TODO` when you finish it. If you leave part of it, rewrite the `TODO` to say what's left.
 
-If you change `lib/flight_common`, build both stages (`pio run`), because both use it. A build alone does not validate behavior on hardware; say so in the PR. For documentation-only changes, preview Markdown and check links and claims against the source; hardware tests are not needed unless validating hardware instructions.
+## 3. Make the change
+
+1. In GitHub Desktop, fetch and update `main`, then create a branch from it. Name it after the work, for example `feature/apogee-detector`, `fix/logger-overflow`, or `docs/setup-typos`. Never work directly on `main`.
+2. Make the change, then build both stages if you touched shared code:
+
+   ```sh
+   pio run
+   ```
+
+3. In **Changes**, check that every file is one you meant to change. Keep build output, credentials, and personal settings (serial ports, `.vscode/settings.json`) out of commits. Don't mix formatting-only changes with behavior changes.
+4. Commit with a short title that says what changed, such as `Implement ApogeeDetector`. If needed, add a short description of why. Publish the branch and check that GitHub shows **Verified** on the commit. If Desktop signing isn't working yet, see the [signing guide](docs/signing.md#5-make-your-first-real-signed-commit).
+
+## 4. Open a pull request
+
+Open a PR from your branch into `main` and request review from **UofT-STAR/Avionics**. If that team isn't available in the list, ask Kai. In the description, include:
+
+- **What and why:** which `TODO` or task this covers.
+- **Which stage(s):** top, bottom, or shared.
+- **How you checked it:** build result, tests, bench observations. Say plainly what you could *not* test. A build alone doesn't prove the code works.
+- **For hardware tests:** board and revision, wiring, setup, and what you saw.
+
+### Merge rules for `main`
+
+- Every commit must be **signed** (Verified).
+- At least one **approval from the Avionics team**, from someone other than whoever pushed last. One eligible reviewer is enough.
+- If you push again after approval, the new push needs approval too.
+- Force pushes and deleting `main` are blocked.
+
+Merge only when GitHub shows that all requirements are met. If something is blocking you, ask Kai rather than trying to get around the rules.
 
 ## Asking for help
 
-For Git or GitHub issues, contact Kai with your operating system, branch, command/action, expected result, and relevant error. For avionics behavior or hardware, coordinate with Tymon and include the setup and observations. Never include tokens or private keys.
+- **Git or GitHub problems:** send Kai your operating system, branch, what you ran or clicked, what you expected, and the error.
+- **Code or hardware:** send Tymon your setup and what you observed.
+
+Never share tokens, passwords, or private keys.
